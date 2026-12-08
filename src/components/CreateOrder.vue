@@ -33,73 +33,21 @@
                             required
                         ></v-text-field>
                     </v-col>
-                    <v-col cols="6" sm="6" xs="12">
-                        <v-text-field
-                            v-model="sClientEmail"
-                            label="Correo"
-                        ></v-text-field>
-                    </v-col>
-                    <v-col cols="12">
-                        <v-checkbox
-                            v-model="bDelivery"
-                            label="A domicilio"
-                        ></v-checkbox>
-                    </v-col>
-                    <v-col
-                        v-model="sDeliveryStreet"
-                        v-if="bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field label="Nombre de calle*"></v-text-field>
-                    </v-col>
-                    <v-col
-                        v-model="sDeliveryNumber"
-                        v-if="bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field
-                            label="Número de casa*"
-                            required
-                        ></v-text-field>
-                    </v-col>
-                    <v-col
-                        v-model="sDeliveryColonia"
-                        v-if="bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field label="Colonia*" required></v-text-field>
-                    </v-col>
-                    <v-col
-                        v-model="sDeliveryZip"
-                        v-if="bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field label="Código Postal"></v-text-field>
-                    </v-col>
-                    <v-col cols="12">
-                        <div>
-                            <b>Sucursal de Pedido</b>
-                        </div>
-                    </v-col>
-                    <v-col cols="12" sm="12" xs="12">
-                        <v-select
-                            v-model="eEstablishment"
-                            :items="eEstablishmentes"
-                            label="Sucursal"
-                            required
-                        ></v-select>
+                    <v-col cols="12" sm="6">
+                        <div class="campo-label">Canal del pedido*</div>
+                        <v-radio-group
+                            v-model="eChannel"
+                            row
+                            hide-details
+                            class="mt-1"
+                        >
+                            <v-radio
+                                v-for="c in canales"
+                                :key="c"
+                                :label="c"
+                                :value="c"
+                            ></v-radio>
+                        </v-radio-group>
                     </v-col>
                     <v-col cols="12" sm="12" xs="12">
                         <div><b>Fecha y Horario</b></div>
@@ -221,25 +169,39 @@
                             </template>
                         </v-simple-table>
                     </v-col>
-                    <v-col cols="5">
+                    <v-col cols="4">
+                        <div class="campo-label">Total</div>
+                        <div class="monto">{{ money(dTotalOrder) }}</div>
+                    </v-col>
+                    <v-col cols="4">
+                        <div class="campo-label">Pagado</div>
+                        <div class="monto">{{ money(anticipoMonto) }}</div>
+                    </v-col>
+                    <v-col cols="4">
+                        <div class="campo-label">Saldo pendiente</div>
+                        <div class="monto red--text">
+                            {{ money(dTotalOrder - anticipoMonto) }}
+                        </div>
+                    </v-col>
+                    <v-col cols="12">
+                        <div><b>Anticipo (opcional)</b></div>
+                    </v-col>
+                    <v-col cols="6">
                         <v-text-field
-                            v-model="dTotalOrder"
-                            disabled
-                            label="Total"
+                            v-model="dAnticipo"
+                            type="number"
+                            prefix="$"
+                            label="Monto del anticipo"
+                            :rules="anticipoRules"
                         ></v-text-field>
                     </v-col>
-                    <v-col cols="5">
-                        <v-text-field
-                            v-model="dPaidOrder"
-                            label="Pagado"
-                        ></v-text-field>
-                    </v-col>
-                    <v-col cols="2">
-                        <v-checkbox
-                            v-model="bAllPaid"
-                            @change="payTotal"
-                            label="Pago completo"
-                        ></v-checkbox>
+                    <v-col cols="6">
+                        <v-select
+                            v-model="eAnticipoMethod"
+                            :items="metodos"
+                            label="Método de pago"
+                            :disabled="!anticipoMonto"
+                        ></v-select>
                     </v-col>
                     <v-col cols="12">
                         <div><b>Comentario adicional</b></div>
@@ -278,6 +240,7 @@
 
 <script>
 import Vue from 'vue'
+import { CANALES, METODOS_PAGO, HORARIOS, money } from '../utils/pedidos'
 
 export default {
     name: 'CreateOrder',
@@ -346,19 +309,19 @@ export default {
         addProdValid() {
             return !(!!this.currentProd && this.prodQuant)
         },
+        anticipoMonto() {
+            const n = Number(this.dAnticipo)
+            return Number.isFinite(n) && n > 0 ? n : 0
+        },
+        anticipoValido() {
+            if (!this.dAnticipo) return true
+            return (
+                Number.isInteger(this.anticipoMonto) &&
+                this.anticipoMonto <= this.dTotalOrder &&
+                !!this.eAnticipoMethod
+            )
+        },
         validOrder() {
-            const address = () => {
-                if (this.bDelivery) {
-                    // check if address correct
-                    return (
-                        !!this.sDeliveryStreet &&
-                        !!this.sDeliveryNumber &&
-                        !!this.sDeliveryColonia
-                    )
-                } else {
-                    return true
-                }
-            }
             return !(
                 !!this.sClientName &&
                 !!this.sClientLastname &&
@@ -366,11 +329,12 @@ export default {
                 !!this.diaDateVal &&
                 this.dTotalOrder > 0 &&
                 this.buyProducts.length > 0 &&
-                this.eEstablishment &&
+                !!this.eChannel &&
                 this.sSalesAgent &&
                 this.hora &&
                 this.sClientPhone.toString().length == 10 &&
-                address
+                this.anticipoValido &&
+                !this.guardando
             )
         },
     },
@@ -380,21 +344,18 @@ export default {
                 // client info
                 sClientName: '',
                 sClientLastname: '',
-                sClientEmail: '',
                 sClientPhone: '',
+                eChannel: '',
+                canales: CANALES,
                 // dates
                 diaDateVal: null,
                 dateMenu: false,
-                // if delivery
-                bDelivery: false,
-                sDeliveryStreet: '',
-                sDeliveryNumber: '',
-                sDeliveryColonia: '',
-                sDeliveryZip: '',
-                // how muy paid
-                bAllPaid: false,
-                dPaidOrder: 0,
+                // anticipo opcional
+                dAnticipo: '',
+                eAnticipoMethod: 'Efectivo',
+                metodos: METODOS_PAGO,
                 dTotalOrder: 0,
+                guardando: false,
                 // order products
                 buyProducts: [],
                 // add product to order
@@ -405,34 +366,14 @@ export default {
                 prods: [],
                 cats: [],
                 sComment: '',
-                eEstablishmentes: ['Mississippi', 'Lomas'],
-                eEstablishment: '',
                 sSalesAgent: '',
                 hora: '',
-                horarios: [
-                    '9:00 AM',
-                    '9:30 AM',
-                    '10:00 AM',
-                    '10:30 AM',
-                    '11:00 AM',
-                    '11:30 AM',
-                    '12:00 PM',
-                    '12:30 PM',
-                    '1:00 PM',
-                    '1:30 PM',
-                    '2:00 PM',
-                    '2:30 PM',
-                    '3:00 PM',
-                    '3:30 PM',
-                    '4:00 PM',
-                    '4:30 PM',
-                    '5:00 PM',
-                    '5:30 PM',
-                    '6:00 PM',
-                    '6:30 PM',
-                    '7:00 PM',
-                    '7:30 PM',
-                    '8:00 PM',
+                horarios: HORARIOS,
+                anticipoRules: [
+                    v =>
+                        !v ||
+                        Number(v) <= this.dTotalOrder ||
+                        'No puede ser mayor al total',
                 ],
                 phoneRules: [
                     value =>
@@ -441,6 +382,7 @@ export default {
                 ],
             }
         },
+        money,
         closeDialog() {
             this.$emit('close-dialog')
         },
@@ -496,60 +438,55 @@ export default {
             this.currentProd = ''
             this.prodQuant = 0
         },
-        payTotal() {
-            this.dPaidOrder = this.dTotalOrder
-        },
         removeProd(product) {
             const index = this.buyProducts.indexOf(product)
             if (index > -1) {
                 this.buyProducts.splice(index, 1)
             }
             this.dTotalOrder -= product.dPrice * product.dQuantity
-            if (this.dPaidOrder > this.dTotalOrder) {
-                this.dPaidOrder = this.dTotalOrder
-            }
         },
         createOrder() {
-            let deliveryInfo = {}
-            if (this.bDelivery) {
-                deliveryInfo = {
-                    sStreet: this.sDeliveryStreet.target._value,
-                    sNumber: this.sDeliveryNumber.target._value,
-                    sColonia: this.sDeliveryColonia.target._value,
-                }
-                if (this.sZip) {
-                    deliveryInfo.sZip = this.sDeliveryZip.target._value
-                }
-            }
             const data = {
-                sClientName: this.sClientName,
-                sClientLastname: this.sClientLastname,
+                sClientName: this.sClientName.trim(),
+                sClientLastname: this.sClientLastname.trim(),
                 sClientPhone: this.sClientPhone,
-                sClientEmail: this.sClientEmail,
-                eEstablishment: this.eEstablishment,
                 dTotal: this.dTotalOrder,
-                dPaid: parseInt(this.dPaidOrder),
                 tDay: this.diaDateVal,
                 tHour: this.hora,
                 sSalesAgent: this.sSalesAgent,
                 aProducts: this.buyProducts,
-                bDelivery: this.bDelivery,
-                ...deliveryInfo,
                 sComment: this.sComment,
+                eChannel: this.eChannel,
+                oInitialPayment: this.anticipoMonto
+                    ? {
+                          dAmount: this.anticipoMonto,
+                          eMethod: this.eAnticipoMethod,
+                      }
+                    : null,
             }
 
+            this.guardando = true
             DB.post(`${URI}/orders`, data, {
                 headers: {
                     Authorization: `Bearer ${this.$store.state.sToken}`,
                 },
             })
                 .then(res => {
-                    this.mixSuccess('Pedido Creado!')
+                    const folio = res.data.data.iFolio
+                    this.mixSuccess(
+                        `Pedido #${String(folio).padStart(3, '0')} creado!`
+                    )
                     Object.assign(this.$data, this.initialState())
                     this.$emit('crear-pedido', data)
+                    this.$emit('close-dialog')
                 })
-                .catch(err => {})
-            this.$emit('close-dialog')
+                .catch(err => {
+                    const msg =
+                        (err.response && err.response.data.message) ||
+                        'No se pudo crear el pedido.'
+                    this.mixError(msg)
+                })
+                .finally(() => (this.guardando = false))
         },
     },
 }
@@ -558,5 +495,13 @@ export default {
 <style scoped>
 .section-title {
     font-size: 1rem;
+}
+.campo-label {
+    font-size: 0.85rem;
+    color: rgba(0, 0, 0, 0.6);
+}
+.monto {
+    font-size: 1.4rem;
+    font-weight: 600;
 }
 </style>

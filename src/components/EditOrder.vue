@@ -1,7 +1,7 @@
 <template>
     <v-card>
         <v-card-title>
-            <span>Editar Pedido</span> <v-spacer></v-spacer>
+            <span>Editar Pedido {{ pedido.sFolio }}</span> <v-spacer></v-spacer>
             <v-icon @click="closeDialog">mdi-close</v-icon>
         </v-card-title>
         <v-card-text>
@@ -33,81 +33,21 @@
                             required
                         ></v-text-field>
                     </v-col>
-                    <v-col cols="6" sm="6" xs="12">
-                        <v-text-field
-                            v-model="order.Client.sEmail"
-                            label="Correo"
-                        ></v-text-field>
-                    </v-col>
-                    <v-col cols="12">
-                        <v-checkbox
-                            v-model="order.bDelivery"
-                            label="A domicilio"
-                        ></v-checkbox>
-                    </v-col>
-                    <v-col
-                        v-if="order.bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field
-                            v-model="order.sStreet"
-                            label="Nombre de calle*"
-                        ></v-text-field>
-                    </v-col>
-                    <v-col
-                        v-if="order.bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field
-                            v-model="order.sNumber"
-                            type="number"
-                            label="Número de casa*"
-                            required
-                        ></v-text-field>
-                    </v-col>
-                    <v-col
-                        v-if="order.bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field
-                            v-model="order.sColonia"
-                            label="Colonia*"
-                            required
-                        ></v-text-field>
-                    </v-col>
-                    <v-col
-                        v-if="order.bDelivery"
-                        cols="6"
-                        md="6"
-                        sm="12"
-                        xs="12"
-                    >
-                        <v-text-field
-                            v-model="order.sZip"
-                            label="Código Postal"
-                        ></v-text-field>
-                    </v-col>
-                    <v-col cols="12">
-                        <div>
-                            <b>Sucursal de Pedido</b>
-                        </div>
-                    </v-col>
-                    <v-col cols="12" sm="12" xs="12">
-                        <v-select
-                            v-model="order.eEstablishment"
-                            :items="eEstablishmentes"
-                            label="Sucursal"
-                            required
-                        ></v-select>
+                    <v-col cols="12" sm="6">
+                        <div class="campo-label">Canal del pedido*</div>
+                        <v-radio-group
+                            v-model="order.eChannel"
+                            row
+                            hide-details
+                            class="mt-1"
+                        >
+                            <v-radio
+                                v-for="c in canales"
+                                :key="c"
+                                :label="c"
+                                :value="c"
+                            ></v-radio>
+                        </v-radio-group>
                     </v-col>
                     <v-col cols="12" sm="12" xs="12">
                         <div><b>Fecha y Horario</b></div>
@@ -233,26 +173,31 @@
                             </template>
                         </v-simple-table>
                     </v-col>
-                    <v-col cols="5">
-                        <v-text-field
-                            v-model="dTotal"
-                            disabled
-                            label="Total"
-                        ></v-text-field>
+                    <v-col cols="4">
+                        <div class="campo-label">Total</div>
+                        <div class="monto">{{ money(dTotal) }}</div>
                     </v-col>
-                    <v-col cols="5">
-                        <v-text-field
-                            v-model="dPaid"
-                            type="number"
-                            label="Pagado"
-                        ></v-text-field>
+                    <v-col cols="4">
+                        <div class="campo-label">Pagado</div>
+                        <div class="monto">{{ money(order.dPaid) }}</div>
                     </v-col>
-                    <v-col cols="2">
-                        <v-checkbox
-                            v-model="bAllPaid"
-                            @change="payTotal"
-                            label="Pago completo"
-                        ></v-checkbox>
+                    <v-col cols="4">
+                        <div class="campo-label">
+                            {{ dTotal - order.dPaid < 0 ? 'Saldo a favor' : 'Saldo pendiente' }}
+                        </div>
+                        <div
+                            class="monto"
+                            :class="dTotal - order.dPaid > 0 ? 'red--text' : 'blue--text'"
+                        >
+                            {{ money(Math.abs(dTotal - order.dPaid)) }}
+                        </div>
+                    </v-col>
+                    <v-col cols="12" class="pt-0">
+                        <small
+                            >Los pagos se registran desde el botón
+                            <v-icon small>mdi-eye</v-icon> (Detalle de
+                            pagos).</small
+                        >
                     </v-col>
                     <v-col cols="12">
                         <div><b>Comentario adicional</b></div>
@@ -294,6 +239,7 @@
 
 <script>
 import Vue from 'vue'
+import { CANALES, HORARIOS, money } from '../utils/pedidos'
 export default {
     name: 'EditOrder',
     props: ['pedido'],
@@ -319,30 +265,17 @@ export default {
             return !(!!this.currentProd && this.prodQuant)
         },
         validOrder() {
-            const address = () => {
-                if (this.bDelivery) {
-                    // check if address correct
-                    return (
-                        !!this.order.sStreet &&
-                        !!this.order.sNumber &&
-                        !!this.order.sColonia
-                    )
-                } else {
-                    return true
-                }
-            }
             return !(
                 !!this.order.Client.sName &&
                 !!this.order.Client.sLastname &&
                 !!this.order.Client.sPhone &&
                 !!this.order.tDay &&
-                this.order.dTotal > 0 &&
+                this.dTotal > 0 &&
                 this.order.OrderProducts.length > 0 &&
-                this.order.eEstablishment &&
+                !!this.order.eChannel &&
                 this.order.sSalesAgent &&
                 this.order.tHour &&
-                this.order.Client.sPhone.toString().length == 10 &&
-                address
+                this.order.Client.sPhone.toString().length == 10
             )
         },
     },
@@ -376,7 +309,10 @@ export default {
             return {
                 order: {
                     ...this.pedido,
-                    bDelivery: this.pedido.bDelivery == 'Si' ? 1 : 0,
+                    Client: { ...this.pedido.Client },
+                    OrderProducts: (this.pedido.OrderProducts || []).map(p => ({
+                        ...p,
+                    })),
                     tDay: new Date(this.pedido.tDay).toISOString(),
                     tHour:
                         this.pedido.tHour[0] == '0'
@@ -384,40 +320,14 @@ export default {
                             : this.pedido.tHour,
                 },
                 dTotal: this.pedido.dTotal,
-                dPaid: this.pedido.dPaid,
                 dateMenu: false,
-                bAllPaid: false,
+                canales: CANALES,
                 currentCat: '',
                 currentProd: '',
                 prodQuant: 0,
                 prods: [],
                 cats: [],
-                eEstablishmentes: ['Mississippi', 'Lomas'],
-                horarios: [
-                    '9:00 AM',
-                    '9:30 AM',
-                    '10:00 AM',
-                    '10:30 AM',
-                    '11:00 AM',
-                    '11:30 AM',
-                    '12:00 PM',
-                    '12:30 PM',
-                    '1:00 PM',
-                    '1:30 PM',
-                    '2:00 PM',
-                    '2:30 PM',
-                    '3:00 PM',
-                    '3:30 PM',
-                    '4:00 PM',
-                    '4:30 PM',
-                    '5:00 PM',
-                    '5:30 PM',
-                    '6:00 PM',
-                    '6:30 PM',
-                    '7:00 PM',
-                    '7:30 PM',
-                    '8:00 PM',
-                ],
+                horarios: HORARIOS,
                 phoneRules: [
                     value =>
                         value.toString().length == 10 ||
@@ -428,7 +338,10 @@ export default {
         parsePedido() {
             this.order = {
                 ...this.pedido,
-                bDelivery: this.pedido.bDelivery == 'Si' ? 1 : 0,
+                Client: { ...this.pedido.Client },
+                OrderProducts: (this.pedido.OrderProducts || []).map(p => ({
+                    ...p,
+                })),
                 tDay: new Date(this.pedido.tDay).toISOString(),
                 tHour:
                     this.pedido.tHour[0] == '0'
@@ -436,8 +349,8 @@ export default {
                         : this.pedido.tHour,
             }
             this.dTotal = this.order.dTotal
-            this.dPaid = this.order.dPaid
         },
+        money,
         closeDialog() {
             this.$emit('close-dialog')
             this.resetData()
@@ -491,46 +404,25 @@ export default {
             this.currentProd = ''
             this.prodQuant = 0
         },
-        payTotal() {
-            this.dPaid = this.dTotal
-        },
         removeProd(product) {
             const index = this.order.OrderProducts.indexOf(product)
             if (index > -1) {
                 this.order.OrderProducts.splice(index, 1)
             }
             this.dTotal -= product.dPrice * product.dQuantity
-            if (this.dPaid > this.dTotal) {
-                this.dPaid = this.dTotal
-            }
         },
         editOrder() {
-            let deliveryInfo = {}
-            if (this.bDelivery) {
-                deliveryInfo = {
-                    sStreet: this.sDeliveryStreet.target._value,
-                    sNumber: this.sDeliveryNumber.target._value,
-                    sColonia: this.sDeliveryColonia.target._value,
-                }
-                if (this.sZip) {
-                    deliveryInfo.sZip = this.sDeliveryZip.target._value
-                }
-            }
             const data = {
-                sName: this.order.Client.sName,
-                sLastname: this.order.Client.sLastname,
+                sName: this.order.Client.sName.trim(),
+                sLastname: this.order.Client.sLastname.trim(),
                 sPhone: this.order.Client.sPhone,
-                sEmail: this.order.Client.sEmail,
-                eEstablishment: this.order.eEstablishment,
                 dTotal: this.dTotal,
-                dPaid: parseInt(this.dPaid),
                 tDay: this.order.tDay,
                 tHour: this.order.tHour,
                 sSalesAgent: this.order.sSalesAgent,
                 aProducts: this.order.OrderProducts,
-                bDelivery: this.order.bDelivery == 1 ? true : false,
-                ...deliveryInfo,
                 sComment: this.order.sComment,
+                eChannel: this.order.eChannel,
             }
             DB.put(`${URI}/orders/${this.order.sOrderId}`, data, {
                 headers: {
@@ -546,10 +438,10 @@ export default {
                     console.log('data reset')
                 })
                 .catch(err => {
-                    console.log(err)
-                    this.mixError(
+                    const msg =
+                        (err.response && err.response.data.message) ||
                         'Pedido no se pudo actualizar. Favor de verificar los campos.'
-                    )
+                    this.mixError(msg)
                 })
         },
     },
@@ -557,6 +449,14 @@ export default {
 </script>
 
 <style scoped>
+.campo-label {
+    font-size: 0.85rem;
+    color: rgba(0, 0, 0, 0.6);
+}
+.monto {
+    font-size: 1.4rem;
+    font-weight: 600;
+}
 .section-title {
     font-size: 1rem;
 }

@@ -1,5 +1,5 @@
 <template>
-    <v-container>
+    <v-container class="pagina">
         <v-card>
             <v-card-title>
                 <span>Pedidos</span>
@@ -67,94 +67,133 @@
                     ></v-date-picker>
                 </v-menu>
                 <v-select
-                    :items="sucursales"
-                    item-value="value"
-                    item-text="text"
-                    v-model="sucursal"
-                    label="Todas las sucursales"
+                    :items="['Todos', ...estadosPago]"
+                    v-model="filtroEstado"
+                    label="Estado de pago"
                     outlined
-                    style="max-width: 14rem; display: inline-flex"
                     dense
+                    class="filtroSelect"
                 ></v-select>
-                <v-container>
-                    <v-select
-                        :items="pagadoOptions"
-                        v-model="sPaid"
-                        label="Todos"
-                        outlined
-                        style="max-width: 14rem; display: inline-flex"
-                        dense
-                    >
-                    </v-select>
-                </v-container>
+                <v-select
+                    :items="['Todos', ...canales]"
+                    v-model="filtroCanal"
+                    label="Canal"
+                    outlined
+                    dense
+                    class="filtroSelect"
+                ></v-select>
+                <v-btn
+                    v-if="fromDateVal || toDateVal"
+                    text
+                    small
+                    class="limpiarFechas"
+                    @click="limpiarFechas()"
+                    >Quitar fechas</v-btn
+                >
+                <v-text-field
+                    v-model="search"
+                    prepend-inner-icon="mdi-magnify"
+                    label="Buscar por nombre, apellido, teléfono o folio..."
+                    clearable
+                    outlined
+                    dense
+                    hide-details
+                    class="buscador"
+                ></v-text-field>
+                <div class="contador">
+                    Pedidos registrados esta temporada:
+                    <b>{{ totalSeason }}</b>
+                    · Mostrando <b>{{ pedidosFiltrados.length }}</b>
+                    {{ pedidosFiltrados.length === 1 ? 'pedido' : 'pedidos' }}
+                    pendientes de entregar
+                </div>
                 <v-data-table
-                    scrollable
                     :headers="headers"
-                    :items="pedidos"
+                    :items="pedidosFiltrados"
                     item-key="sOrderId"
                     show-expand
                     class="elevation-1"
                     id="tableDiv"
+                    :footer-props="{ 'items-per-page-text': 'Filas por página:' }"
+                    no-data-text="No hay pedidos pendientes"
+                    no-results-text="Sin resultados"
                 >
-                    <template v-slot:item.actions="{ item }">
-                        <v-icon
-                            @click="editar(item)"
-                            style="font-size: 20px"
-                            class="mr-1"
-                        >
-                            mdi-pencil
-                        </v-icon>
-                        <v-icon class="mr-1" @click="deleteOrder(item)"
-                            >mdi-trash-can</v-icon
-                        >
-                        <v-icon
-                            @click="goToDeliver(item)"
-                            :class="{ greenButton: item.bDelivered }"
-                            >mdi-checkbox-marked-circle
-                        </v-icon>
+                    <template v-slot:item.sFolio="{ item }">
+                        <b>{{ item.sFolio || '—' }}</b>
                     </template>
-                    <template v-slot:item.bDelivery="{ item }">
+                    <template v-slot:item.eChannel="{ item }">
+                        {{ item.eChannel || '—' }}
+                    </template>
+                    <template v-slot:item.ePaymentStatus="{ item }">
                         <v-chip
-                            style="color: white"
-                            :color="getColor(item.bDelivery)"
-                            >{{ item.bDelivery }}</v-chip
+                            small
+                            label
+                            :color="estadoColor(item.ePaymentStatus)"
+                            :text-color="
+                                item.ePaymentStatus === 'Pago parcial'
+                                    ? 'black'
+                                    : 'white'
+                            "
+                            class="font-weight-bold"
+                            >{{ item.ePaymentStatus.toUpperCase() }}</v-chip
                         >
+                    </template>
+                    <template v-slot:item.dTotal="{ item }">
+                        {{ money(item.dTotal) }}
+                    </template>
+                    <template v-slot:item.dBalance="{ item }">
+                        <span v-if="item.dBalance < 0" class="aFavor"
+                            >A favor {{ money(-item.dBalance) }}</span
+                        >
+                        <span v-else>{{ money(item.dBalance) }}</span>
+                    </template>
+                    <template v-slot:item.actions="{ item }">
+                        <div class="acciones">
+                            <v-icon @click="editar(item)" title="Editar"
+                                >mdi-pencil</v-icon
+                            >
+                            <v-icon @click="verPagos(item)" title="Pagos"
+                                >mdi-eye</v-icon
+                            >
+                            <v-icon @click="deleteOrder(item)" title="Borrar"
+                                >mdi-trash-can</v-icon
+                            >
+                            <v-icon
+                                @click="goToDeliver(item)"
+                                title="Entregar"
+                                :class="{ greenButton: item.bDelivered }"
+                                >mdi-checkbox-marked-circle
+                            </v-icon>
+                        </div>
                     </template>
                     <template v-slot:item.OrderProducts="{ item }">
                         <div
                             v-for="product in item.OrderProducts"
-                            :key="product.sProductId"
+                            :key="product.sOrderProductId"
                         >
-                            {{ product.dQuantity }}
+                            {{ product.dQuantity }} ×
                             {{ product.Product.sName }}
                         </div>
                     </template>
                     <template v-slot:expanded-item="{ headers, item }">
                         <td :colspan="headers.length">
                             <v-row class="mt-1 mb-1">
-                                <v-col cols="6">
+                                <v-col cols="12" md="6">
+                                    <b>Pedido {{ item.sFolio }}</b>
+                                    <br />
+                                    <span>Total: {{ money(item.dTotal) }}, </span>
                                     <span
-                                        ><b
-                                            >POR PAGAR:
-                                            {{ item.dTotal - item.dPaid }}</b
-                                        >,
+                                        >Pagado: {{ money(item.dPaid) }},
                                     </span>
-                                    <span>Pagado: {{ item.dPaid }}, </span>
-                                    <span>Total: {{ item.dTotal }} </span>
+                                    <b>Saldo: {{ money(item.dBalance) }}</b>
                                     <br />
                                     Pedido de: {{ item.Client.fullName }},
                                     {{ item.Client.sPhone }}
                                     <br />
-                                    Pedido para: {{ item.eEstablishment }}
-                                    <br />
-                                    <span v-if="item.bDelivery == 'Si'">
-                                        Entregar a:
-                                        {{ item.sStreet }}
-                                        #{{ item.sNumber }}, {{ item.sColonia }}
-                                        {{ item.sZip }}
-                                    </span>
+                                    Canal: {{ item.eChannel || '—' }} ·
+                                    Atendió: {{ item.sSalesAgent }}
                                 </v-col>
-                                <v-col cols="6">
+                                <v-col cols="12" md="6">
                                     <div v-if="item.sComment">
                                         Comentarios: {{ item.sComment }}
                                         <br />
@@ -163,7 +202,7 @@
                                     <ul>
                                         <li
                                             v-for="product in item.OrderProducts"
-                                            :key="product.sProductId"
+                                            :key="product.sOrderProductId"
                                         >
                                             {{ product.dQuantity }}
                                             {{ product.Product.sName }}
@@ -195,6 +234,14 @@
                 @editar-pedido="getPedidos"
             ></edit-order>
         </v-dialog>
+        <v-dialog v-model="bPayments" max-width="800px">
+            <payments-dialog
+                v-if="bPayments"
+                :pedido="pedidoPagos"
+                @close-dialog="bPayments = false"
+                @pago-registrado="getPedidos"
+            ></payments-dialog>
+        </v-dialog>
         <v-dialog v-model="bDeliverOrder" max-width="600">
             <deliver-order
                 @close-dialog="bDeliverOrder = false"
@@ -215,6 +262,14 @@ import CreateOrder from '../components/CreateOrder.vue'
 import EditOrder from '../components/EditOrder.vue'
 import DeliverOrder from '../components/DeliverOrder.vue'
 import DeleteOrder from '../components/DeleteOrder.vue'
+import PaymentsDialog from '../components/PaymentsDialog.vue'
+import {
+    CANALES,
+    ESTADOS_PAGO,
+    estadoColor,
+    money,
+    normalizar,
+} from '../utils/pedidos'
 import { jsPDF } from 'jspdf'
 import 'jspdf-autotable'
 import { mapActions } from 'vuex'
@@ -226,6 +281,7 @@ export default {
         EditOrder,
         DeliverOrder,
         DeleteOrder,
+        PaymentsDialog,
     },
     data() {
         return {
@@ -236,10 +292,11 @@ export default {
             toDateVal: null,
             // home page
             bCreateOrder: false,
-            sPaid: '',
             bEditOrder: false,
             bDeliverOrder: false,
             bDeleteOrder: false,
+            bPayments: false,
+            pedidoPagos: null,
             pedidoParaEntregar: {
                 sOrderId: '',
                 bDelivered: 0,
@@ -250,48 +307,46 @@ export default {
             },
             editOrder: {},
             pedidos: [],
-            sucursales: [
-                {
-                    value: 'Mississippi',
-                    text: 'Mississippi',
-                },
-                {
-                    value: 'Lomas',
-                    text: 'Lomas',
-                },
-                {
-                    value: 'Todas',
-                    text: 'Todas',
-                },
-            ],
-            pagadoOptions: ['Todos', 'Pagados', 'No Pagados'],
-            sucursal: '',
+            totalSeason: 0,
+            // filtros en el navegador (instantáneos)
+            search: '',
+            filtroEstado: 'Todos',
+            filtroCanal: 'Todos',
+            canales: CANALES,
+            estadosPago: ESTADOS_PAGO,
             headers: [
+                { text: 'Folio', align: 'start', value: 'sFolio' },
                 {
                     text: 'Cliente',
                     align: 'start',
-                    sortable: false,
-                    value: 'Client.fullName',
+                    value: 'clientFullName',
                 },
-                { text: 'Productos', align: 'start', value: 'OrderProducts' },
                 {
-                    text: 'Fecha Entrega',
+                    text: 'Productos',
+                    align: 'start',
+                    sortable: false,
+                    value: 'OrderProducts',
+                },
+                {
+                    text: 'Fecha entrega',
                     align: 'start',
                     sortable: false,
                     value: 'tDayDisplay',
                 },
                 {
-                    text: 'Hora Entrega',
+                    text: 'Hora entrega',
                     align: 'start',
                     sortable: false,
                     value: 'tHour',
                 },
+                { text: 'Canal', align: 'start', value: 'eChannel' },
                 {
-                    text: 'A Domicilio',
+                    text: 'Estado de pago',
                     align: 'center',
-                    sortable: false,
-                    value: 'bDelivery',
+                    value: 'ePaymentStatus',
                 },
+                { text: 'Total', align: 'end', value: 'dTotal' },
+                { text: 'Saldo', align: 'end', value: 'dBalance' },
                 {
                     text: 'Acciones',
                     align: 'center',
@@ -302,15 +357,43 @@ export default {
             ],
         }
     },
-    watch: {
-        sucursal() {
-            this.getPedidos()
-        },
-        sPaid() {
-            this.getPedidos()
-        },
-    },
     computed: {
+        // Equivale a un useMemo: se recalcula solo cuando cambian pedidos o filtros
+        pedidosFiltrados() {
+            const q = normalizar(this.search)
+            const qDigits = q.replace(/[^0-9]/g, '')
+            const qFolio = q.replace(/^#/, '')
+            return this.pedidos.filter(p => {
+                if (
+                    this.filtroEstado !== 'Todos' &&
+                    p.ePaymentStatus !== this.filtroEstado
+                )
+                    return false
+                if (this.filtroCanal !== 'Todos' && p.eChannel !== this.filtroCanal)
+                    return false
+                if (!q) return true
+                const soloFolio = q.startsWith('#')
+                const nombre = normalizar(
+                    `${p.Client.sName} ${p.Client.sLastname}`
+                )
+                if (!soloFolio && nombre.includes(q)) return true
+                // teléfono: mínimo 4 dígitos para no confundir con folios
+                if (
+                    !soloFolio &&
+                    qDigits.length >= 4 &&
+                    String(p.Client.sPhone || '').includes(qDigits)
+                )
+                    return true
+                // folio: "3", "#3", "#003" o "003"
+                if (
+                    /^[0-9]+$/.test(qFolio) &&
+                    p.iFolio != null &&
+                    Number(qFolio) === p.iFolio
+                )
+                    return true
+                return false
+            })
+        },
         fromDateDisp() {
             if (!this.fromDateVal) {
                 return this.fromDateVal
@@ -342,53 +425,58 @@ export default {
             this.toDateMenu = false
             this.getPedidos()
         },
-        getColor(delivery) {
-            if (delivery == 'Si') {
-                return 'red'
-            } else {
-                return 'green'
-            }
+        estadoColor,
+        money,
+        limpiarFechas() {
+            this.fromDateVal = null
+            this.toDateVal = null
+            this.getPedidos()
+        },
+        verPagos(item) {
+            this.pedidoPagos = item
+            this.bPayments = true
+        },
+        imprimir(columns) {
+            const doc = new jsPDF()
+            doc.autoTable({
+                columns,
+                body: this.pedidosFiltrados.map(p => ({
+                    ...p,
+                    folio: p.sFolio,
+                    total: money(p.dTotal),
+                    pagado: money(p.dPaid),
+                    saldo: money(p.dBalance),
+                    canal: p.eChannel || '',
+                })),
+                margin: { bottom: 30 },
+                styles: { fontSize: 8 },
+            })
+            doc.autoPrint()
+            doc.output('dataurlnewwindow')
         },
         printCocina() {
-            const doc = new jsPDF()
-            var columns = [
-                {
-                    title: 'Cliente',
-                    dataKey: 'clientFullName',
-                },
+            // Cocina: solo lo necesario para producción (sin montos)
+            this.imprimir([
+                { header: 'Folio', dataKey: 'folio' },
+                { header: 'Cliente', dataKey: 'clientFullName' },
                 { header: 'Productos', dataKey: 'prodsStr' },
                 { header: 'Fecha Entrega', dataKey: 'tDayDisplay' },
                 { header: 'Hora Entrega', dataKey: 'tHour' },
                 { header: 'Comentarios', dataKey: 'sComment' },
-            ]
-            doc.autoTable({
-                columns,
-                body: this.pedidos,
-                margin: { bottom: 30 },
-            })
-            doc.autoPrint()
-            doc.output('dataurlnewwindow')
+            ])
         },
         printCaja() {
-            const doc = new jsPDF()
-            var columns = [
-                {
-                    title: 'Cliente',
-                    dataKey: 'clientFullName',
-                },
+            this.imprimir([
+                { header: 'Folio', dataKey: 'folio' },
+                { header: 'Cliente', dataKey: 'clientFullName' },
                 { header: 'Productos', dataKey: 'prodsStr' },
                 { header: 'Hora Entrega', dataKey: 'tHour' },
-                { header: 'Por Pagar', dataKey: 'porPagar' },
-                { header: 'Total', dataKey: 'dTotal' },
+                { header: 'Total', dataKey: 'total' },
+                { header: 'Pagado', dataKey: 'pagado' },
+                { header: 'Saldo', dataKey: 'saldo' },
+                { header: 'Estado', dataKey: 'ePaymentStatus' },
                 { header: 'Comentarios', dataKey: 'sComment' },
-            ]
-            doc.autoTable({
-                columns,
-                body: this.pedidos,
-                margin: { bottom: 30 },
-            })
-            doc.autoPrint()
-            doc.output('dataurlnewwindow')
+            ])
         },
         entregar() {
             this.pedidoParaEntregar.bDelivered =
@@ -449,33 +537,25 @@ export default {
             this.bEditOrder = true
         },
         getPedidos() {
-            let eEstablishment = this.sucursal
-            let paidStatus = this.sPaid
-            if (this.sucursal == 'Todas') eEstablishment = ''
-            if (paidStatus == 'Pagados') {
-                paidStatus = true
-            } else if (paidStatus == 'No Pagados') {
-                paidStatus = false
-            } else {
-                paidStatus = null
-            }
-            DB.get(
-                `${URI}/orders`,
-
-                {
-                    headers: {
-                        authorization: `Bearer ${this.$store.state.sToken}`,
-                    },
-                    params: {
-                        eEstablishment,
-                        fromDate: this.fromDateVal,
-                        toDate: this.toDateVal,
-                        bPaid: paidStatus,
-                    },
-                }
-            )
+            DB.get(`${URI}/orders`, {
+                headers: {
+                    authorization: `Bearer ${this.$store.state.sToken}`,
+                },
+                params: {
+                    fromDate: this.fromDateVal || undefined,
+                    toDate: this.toDateVal || undefined,
+                },
+            })
                 .then(res => {
                     this.pedidos = res.data.data
+                    this.totalSeason = (res.data.meta || {}).totalSeason || 0
+                    // si el diálogo de pagos está abierto, refrescar su pedido
+                    if (this.pedidoPagos) {
+                        const p = this.pedidos.find(
+                            x => x.sOrderId === this.pedidoPagos.sOrderId
+                        )
+                        if (p) this.pedidoPagos = p
+                    }
                 })
                 .catch(err => {
                     // console.log(err.response)
@@ -512,7 +592,58 @@ export default {
 }
 
 .dateCal {
-    width: 30%;
+    width: 22%;
+    min-width: 150px;
     display: inline-flex;
+}
+
+.filtroSelect {
+    max-width: 12rem;
+    display: inline-flex;
+}
+
+.buscador {
+    max-width: 32rem;
+    margin-top: 1.5rem;
+    top: 0;
+}
+
+.contador {
+    margin: 1rem 0;
+    color: rgba(0, 0, 0, 0.7);
+}
+
+.acciones {
+    white-space: nowrap;
+}
+
+.acciones .v-icon {
+    margin: 0 2px;
+}
+
+.aFavor {
+    color: #1565c0;
+}
+
+/* Tablet: celdas compactas para que quepan Total, Saldo y Acciones */
+@media (max-width: 1024px) {
+    #tableDiv >>> th,
+    #tableDiv >>> td {
+        padding: 0 4px !important;
+        font-size: 0.75rem !important;
+    }
+    #tableDiv >>> .v-chip.v-size--small {
+        font-size: 0.65rem;
+        padding: 0 6px;
+    }
+    .acciones .v-icon {
+        margin: 0;
+    }
+    .pagina {
+        padding: 4px;
+    }
+    .pagina >>> .v-card__text {
+        padding: 8px;
+    }
 }
 </style>
