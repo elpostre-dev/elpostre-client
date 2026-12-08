@@ -27,8 +27,10 @@ Vue.use(Toast, {
 
 
 
-// window.URI = 'http://127.0.0.1:3001/api/v1'
-window.URI = 'https://quiet-leandra-elpostre-a2b95fa0.koyeb.app/api/v1'
+// URL de la API. En local: crear .env.local con VUE_APP_API_URL=http://127.0.0.1:3001/api/v1
+window.URI =
+  process.env.VUE_APP_API_URL ||
+  'https://quiet-leandra-elpostre-a2b95fa0.koyeb.app/api/v1'
 
 new Vue({
   router,
