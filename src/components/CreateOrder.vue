@@ -314,12 +314,12 @@ export default {
             return Number.isFinite(n) && n > 0 ? n : 0
         },
         anticipoValido() {
-            if (!this.dAnticipo) return true
-            return (
-                Number.isInteger(this.anticipoMonto) &&
-                this.anticipoMonto <= this.dTotalOrder &&
-                !!this.eAnticipoMethod
-            )
+            // Validar el valor capturado tal cual (antes de convertir vacíos a 0)
+            if (this.dAnticipo === '' || this.dAnticipo === null) return true
+            const n = Number(this.dAnticipo)
+            if (!Number.isInteger(n) || n < 0) return false
+            if (n === 0) return true
+            return n <= this.dTotalOrder && !!this.eAnticipoMethod
         },
         validOrder() {
             return !(
@@ -370,6 +370,16 @@ export default {
                 hora: '',
                 horarios: HORARIOS,
                 anticipoRules: [
+                    v =>
+                        v === '' ||
+                        v === null ||
+                        Number(v) >= 0 ||
+                        'No puede ser negativo',
+                    v =>
+                        v === '' ||
+                        v === null ||
+                        Number.isInteger(Number(v)) ||
+                        'Solo pesos enteros',
                     v =>
                         !v ||
                         Number(v) <= this.dTotalOrder ||

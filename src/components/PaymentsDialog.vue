@@ -13,12 +13,12 @@
             <v-row class="resumen">
                 <v-col cols="4">
                     <div class="etiqueta">Total del pedido</div>
-                    <div class="monto">{{ money(pedido.dTotal) }}</div>
+                    <div class="monto">{{ money(resumen.dTotal) }}</div>
                 </v-col>
                 <v-col cols="4">
                     <div class="etiqueta">Total pagado</div>
                     <div class="monto green--text text--darken-2">
-                        {{ money(pedido.dPaid) }}
+                        {{ money(resumen.dPaid) }}
                     </div>
                 </v-col>
                 <v-col cols="4">
@@ -63,7 +63,14 @@
                     <tbody v-else>
                         <tr>
                             <td colspan="5" class="text-center">
-                                {{ cargando ? 'Cargando...' : 'Sin pagos registrados' }}
+                                <span v-if="cargando">Cargando...</span>
+                                <span v-else-if="errorCarga" class="red--text">
+                                    No se pudo cargar el historial.
+                                    <v-btn x-small text color="primary" @click="cargarPagos()"
+                                        >Reintentar</v-btn
+                                    >
+                                </span>
+                                <span v-else>Sin pagos registrados</span>
                             </td>
                         </tr>
                     </tbody>
@@ -110,14 +117,14 @@
             <v-btn
                 outlined
                 color="primary"
-                :disabled="saldo <= 0"
+                :disabled="!listo || saldo <= 0"
                 @click="liquidar()"
                 >Liquidar saldo pendiente</v-btn
             >
             <v-spacer></v-spacer>
             <v-btn
                 color="primary"
-                :disabled="!valido || guardando"
+                :disabled="!listo || !valido || guardando"
                 :loading="guardando"
                 @click="registrar()"
                 >Registrar pago</v-btn
@@ -136,6 +143,13 @@ export default {
         return {
             pagos: [],
             cargando: false,
+            errorCarga: false,
+            historialCargado: false,
+            // Resumen confirmado por el servidor (no depende de recargar la lista)
+            resumen: {
+                dTotal: this.pedido.dTotal,
+                dPaid: this.pedido.dPaid,
+            },
             guardando: false,
             conceptos: ['Anticipo', 'Abono', 'Devolución', 'Corrección'],
             metodos: METODOS_PAGO,
@@ -147,7 +161,11 @@ export default {
     },
     computed: {
         saldo() {
-            return this.pedido.dTotal - this.pedido.dPaid
+            return this.resumen.dTotal - this.resumen.dPaid
+        },
+        // Solo se puede cobrar con el historial y el resumen ya confirmados
+        listo() {
+            return this.historialCargado && !this.cargando && !this.guardando
         },
         monto() {
             return Number(this.dAmount)
@@ -171,8 +189,16 @@ export default {
         'pedido.sOrderId': {
             immediate: true,
             handler() {
+                this.resumen = {
+                    dTotal: this.pedido.dTotal,
+                    dPaid: this.pedido.dPaid,
+                }
                 this.cargarPagos()
             },
+        },
+        // Si la lista se recarga y trae otro total (p. ej. se editó el pedido)
+        'pedido.dTotal'(v) {
+            this.resumen.dTotal = v
         },
     },
     methods: {
@@ -183,16 +209,27 @@ export default {
                 timeStyle: 'short',
             })
         },
+        aplicarPagos(pagos) {
+            this.pagos = pagos
+            // El total pagado es la suma del historial confirmado
+            this.resumen.dPaid = Math.round(
+                pagos.reduce((acc, p) => acc + Number(p.dAmount), 0)
+            )
+            this.historialCargado = true
+        },
         cargarPagos() {
             this.cargando = true
+            this.errorCarga = false
+            this.historialCargado = false
             DB.get(
                 `${URI}/orders/${this.pedido.sOrderId}/payments`,
                 authHeaders(this.$store)
             )
-                .then(res => {
-                    this.pagos = res.data.data
+                .then(res => this.aplicarPagos(res.data.data))
+                .catch(() => {
+                    this.errorCarga = true
+                    this.mixError('No se pudo cargar el historial.')
                 })
-                .catch(() => this.mixError('No se pudo cargar el historial.'))
                 .finally(() => (this.cargando = false))
         },
         liquidar() {
@@ -214,7 +251,9 @@ export default {
                 authHeaders(this.$store)
             )
                 .then(res => {
-                    this.pagos = res.data.data.payments
+                    const { order, payments } = res.data.data
+                    this.aplicarPagos(payments)
+                    this.resumen = { dTotal: order.dTotal, dPaid: order.dPaid }
                     this.mixSuccess('Pago registrado.')
                     this.dAmount = ''
                     this.sComment = ''
@@ -225,6 +264,8 @@ export default {
                         (err.response && err.response.data.message) ||
                         'No se pudo registrar el pago.'
                     this.mixError(msg)
+                    // Si falló por red, no sabemos si se guardó: recargar antes de reintentar
+                    if (!err.response) this.cargarPagos()
                 })
                 .finally(() => (this.guardando = false))
         },
