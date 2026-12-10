@@ -1,8 +1,12 @@
 <template>
     <v-app>
         <v-app-bar app color="primary" dark elevate-on-scroll>
-            <v-app-bar-title>El Postre Pedidos</v-app-bar-title>
+            <v-toolbar-title class="text-no-wrap">El Postre Pedidos</v-toolbar-title>
             <v-spacer></v-spacer>
+            <template v-if="loggedIn">
+                <v-btn text to="/" exact class="mr-1">Pedidos</v-btn>
+                <v-btn text to="/catalogo" class="mr-2">Catálogo</v-btn>
+            </template>
             <v-btn v-if="!loggedIn" color="primary" depressed to="/login"
                 >Login</v-btn
             >
@@ -42,5 +46,11 @@ export default {
 
 .theme--dark.v-btn--active::before {
     opacity: 0 !important;
+}
+
+/* Sección actual en la barra superior */
+.v-app-bar .v-btn--active.v-btn--text {
+    border-bottom: 2px solid white;
+    border-radius: 0;
 }
 </style>
