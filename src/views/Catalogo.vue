@@ -196,7 +196,7 @@
             </v-tabs-items>
         </v-card>
 
-        <v-dialog v-model="bProducto" max-width="500">
+        <v-dialog v-model="bProducto" max-width="500" :persistent="formSaving">
             <product-form
                 :key="formKey"
                 :product="productoSel"
@@ -204,15 +204,17 @@
                 :default-category-id="filtroCategoria"
                 @close-dialog="bProducto = false"
                 @saved="guardado('bProducto')"
+                @saving="formSaving = $event"
             />
         </v-dialog>
 
-        <v-dialog v-model="bCategoria" max-width="450">
+        <v-dialog v-model="bCategoria" max-width="450" :persistent="formSaving">
             <category-form
                 :key="formKey"
                 :category="categoriaSel"
                 @close-dialog="bCategoria = false"
                 @saved="guardado('bCategoria')"
+                @saving="formSaving = $event"
             />
         </v-dialog>
 
@@ -250,6 +252,7 @@ export default {
         mostrarInactivosCat: false,
         // diálogos
         formKey: 0,
+        formSaving: false,
         bProducto: false,
         productoSel: null,
         bCategoria: false,
@@ -381,6 +384,7 @@ export default {
             this.tab = 0
         },
         guardado(dialogo) {
+            this.formSaving = false
             this[dialogo] = false
             this.cargar()
         },

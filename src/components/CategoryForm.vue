@@ -3,7 +3,7 @@
         <v-card-title>
             <span>{{ category ? 'Editar categoría' : 'Nueva categoría' }}</span>
             <v-spacer></v-spacer>
-            <v-icon @click="closeDialog">mdi-close</v-icon>
+            <v-icon @click="closeDialog" :disabled="saving">mdi-close</v-icon>
         </v-card-title>
         <v-card-text>
             <v-form ref="form" v-model="valid" @submit.prevent="guardar">
@@ -23,7 +23,7 @@
         </v-card-text>
         <v-card-actions>
             <v-spacer></v-spacer>
-            <v-btn text @click="closeDialog">Cancelar</v-btn>
+            <v-btn text @click="closeDialog" :disabled="saving">Cancelar</v-btn>
             <v-btn
                 color="primary"
                 depressed
@@ -53,6 +53,9 @@ export default {
         nameRules: [v => !!(v && v.trim()) || 'El nombre es obligatorio'],
     }),
     watch: {
+        saving(v) {
+            this.$emit('saving', v)
+        },
         // El diálogo reutiliza el componente: recargar al cambiar de categoría
         category: {
             immediate: true,
@@ -65,7 +68,8 @@ export default {
     },
     methods: {
         closeDialog() {
-            this.$emit('close-dialog')
+            // no cerrar a medio guardado: el padre refresca la tabla con 'saved'
+            if (!this.saving) this.$emit('close-dialog')
         },
         guardar() {
             if (!this.$refs.form.validate() || this.saving) return

@@ -3,7 +3,7 @@
         <v-card-title>
             <span>{{ product ? 'Editar producto' : 'Nuevo producto' }}</span>
             <v-spacer></v-spacer>
-            <v-icon @click="closeDialog">mdi-close</v-icon>
+            <v-icon @click="closeDialog" :disabled="saving">mdi-close</v-icon>
         </v-card-title>
         <v-card-text>
             <v-form ref="form" v-model="valid" @submit.prevent="guardar">
@@ -26,7 +26,8 @@
                     label="Precio*"
                     type="number"
                     min="0"
-                    step="0.01"
+                    step="1"
+                    hint="Pesos enteros, sin centavos"
                     prefix="$"
                     :rules="priceRules"
                 ></v-text-field>
@@ -43,7 +44,7 @@
         </v-card-text>
         <v-card-actions>
             <v-spacer></v-spacer>
-            <v-btn text @click="closeDialog">Cancelar</v-btn>
+            <v-btn text @click="closeDialog" :disabled="saving">Cancelar</v-btn>
             <v-btn
                 color="primary"
                 depressed
@@ -80,6 +81,8 @@ export default {
         priceRules: [
             v => (v !== '' && v !== null) || 'El precio es obligatorio',
             v => (!isNaN(Number(v)) && Number(v) >= 0) || 'Precio inválido',
+            // los totales y pagos de los pedidos son en pesos enteros
+            v => Number.isInteger(Number(v)) || 'Sin centavos (pesos enteros)',
         ],
     }),
     computed: {
@@ -91,6 +94,9 @@ export default {
         },
     },
     watch: {
+        saving(v) {
+            this.$emit('saving', v)
+        },
         product: {
             immediate: true,
             handler(p) {
@@ -104,7 +110,8 @@ export default {
     },
     methods: {
         closeDialog() {
-            this.$emit('close-dialog')
+            // no cerrar a medio guardado: el padre refresca la tabla con 'saved'
+            if (!this.saving) this.$emit('close-dialog')
         },
         guardar() {
             if (!this.$refs.form.validate() || this.saving) return
