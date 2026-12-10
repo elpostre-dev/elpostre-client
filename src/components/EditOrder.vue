@@ -1,10 +1,11 @@
 <template>
     <v-card>
         <v-card-title>
-            <span>Editar Pedido {{ pedido.sFolio }}</span> <v-spacer></v-spacer>
-            <v-icon @click="closeDialog">mdi-close</v-icon>
+            <span class="titulo-dialogo">Editar pedido {{ pedido.sFolio }}</span> <v-spacer></v-spacer>
+            <v-btn icon @click="closeDialog" aria-label="Cerrar" title="Cerrar"><v-icon>mdi-close</v-icon></v-btn>
         </v-card-title>
-        <v-card-text>
+        <v-divider></v-divider>
+        <v-card-text class="pt-4">
             <v-form>
                 <v-row>
                     <v-col cols="12">
@@ -72,7 +73,8 @@
                                 ></v-text-field>
                             </template>
                             <v-date-picker
-                                locale="en-in"
+                                locale="es-MX"
+                                :first-day-of-week="1"
                                 v-model="order.tDay"
                                 no-title
                                 @input="dateMenu = false"
@@ -118,8 +120,11 @@
                         <v-text-field
                             v-model="prodQuant"
                             type="number"
+                            min="1"
+                            step="1"
                             dense
                             label="Cantidad"
+                            @keyup.enter="!addProdValid && addProd()"
                         ></v-text-field>
                     </v-col>
                     <v-col cols="2" md="2" sm="6" xs="12">
@@ -136,10 +141,10 @@
                                 <thead>
                                     <tr>
                                         <th class="text-left">Producto</th>
-                                        <th class="text-left">Precio</th>
-                                        <th class="text-left">Cantidad</th>
-                                        <th class="text-left">Total</th>
-                                        <th class="text-center">Eliminar</th>
+                                        <th class="text-right">Precio</th>
+                                        <th class="text-right">Cantidad</th>
+                                        <th class="text-right">Total</th>
+                                        <th class="text-center">Quitar</th>
                                     </tr>
                                 </thead>
                                 <tbody v-if="order.OrderProducts.length > 0">
@@ -148,26 +153,24 @@
                                         :key="product.sProductId"
                                     >
                                         <td>{{ product.Product.sName }}</td>
-                                        <td>{{ parseInt(product.dPrice) }}</td>
-                                        <td>{{ product.dQuantity }}</td>
-                                        <td>
+                                        <td class="text-right">{{ money(product.dPrice) }}</td>
+                                        <td class="text-right">{{ product.dQuantity }}</td>
+                                        <td class="text-right">
                                             {{
-                                                parseInt(product.dPrice) *
-                                                parseInt(product.dQuantity)
+                                                money(
+                                                    Number(product.dPrice) *
+                                                        Number(product.dQuantity)
+                                                )
                                             }}
                                         </td>
                                         <td class="text-center">
-                                            <v-icon
-                                                medium
-                                                @click="removeProd(product)"
-                                                >mdi-delete</v-icon
-                                            >
+                                            <v-btn icon small @click="removeProd(product)" aria-label="Quitar producto" title="Quitar"><v-icon size="20">mdi-close-circle-outline</v-icon></v-btn>
                                         </td>
                                     </tr>
                                 </tbody>
                                 <tbody v-else>
                                     <tr style="text-align: center">
-                                        <td colspan="5">Agrega productos!</td>
+                                        <td colspan="5" class="vacio">Elige una categoría y un producto, luego «Agregar».</td>
                                     </tr>
                                 </tbody>
                             </template>
@@ -222,24 +225,31 @@
                         </v-text-field>
                     </v-col>
 
-                    <v-col cols="12">
-                        <v-btn
-                            :disabled="validOrder"
-                            @click="editOrder()"
-                            block
-                            color="primary"
-                            >Actualizar Pedido</v-btn
-                        >
-                    </v-col>
                 </v-row>
             </v-form>
         </v-card-text>
+        <v-divider></v-divider>
+        <v-card-actions class="px-6 py-3 pie">
+            <span v-if="faltantes.length" class="faltan"
+                >Falta: {{ faltantes.join(', ') }}</span
+            >
+            <v-spacer></v-spacer>
+            <v-btn text @click="closeDialog" :disabled="guardando">Cancelar</v-btn>
+            <v-btn
+                :disabled="validOrder"
+                :loading="guardando"
+                @click="editOrder()"
+                color="primary"
+                depressed
+                >Guardar cambios</v-btn
+            >
+        </v-card-actions>
     </v-card>
 </template>
 
 <script>
 import Vue from 'vue'
-import { CANALES, HORARIOS, money } from '../utils/pedidos'
+import { CANALES, HORARIOS, money, fechaLarga } from '../utils/pedidos'
 export default {
     name: 'EditOrder',
     props: ['pedido'],
@@ -253,16 +263,22 @@ export default {
     },
     computed: {
         diaDateDisp() {
-            return new Date(
-                this.order.tDay.replace(/-/g, '\/').replace(/T.+/, '')
-            ).toDateString()
+            return fechaLarga(this.order.tDay)
         },
-        minDate() {
-            const date = new Date()
-            return date.toISOString()
+        faltantes() {
+            const o = this.order
+            const f = []
+            if (!o.Client.sName || !o.Client.sLastname) f.push('nombre y apellido')
+            if (String(o.Client.sPhone || '').length !== 10) f.push('teléfono de 10 dígitos')
+            if (!o.eChannel) f.push('canal')
+            if (!o.tDay || !o.tHour) f.push('día y hora')
+            if (!o.OrderProducts.length) f.push('productos')
+            if (!o.sSalesAgent) f.push('quién atendió')
+            return f
         },
         addProdValid() {
-            return !(!!this.currentProd && this.prodQuant)
+            const q = Number(this.prodQuant)
+            return !(!!this.currentProd && Number.isInteger(q) && q >= 1)
         },
         validOrder() {
             return !(
@@ -275,7 +291,8 @@ export default {
                 !!this.order.eChannel &&
                 this.order.sSalesAgent &&
                 this.order.tHour &&
-                this.order.Client.sPhone.toString().length == 10
+                this.order.Client.sPhone.toString().length == 10 &&
+                !this.guardando
             )
         },
     },
@@ -313,18 +330,19 @@ export default {
                     OrderProducts: (this.pedido.OrderProducts || []).map(p => ({
                         ...p,
                     })),
-                    tDay: new Date(this.pedido.tDay).toISOString(),
+                    tDay: new Date(this.pedido.tDay).toISOString().slice(0, 10),
                     tHour:
                         this.pedido.tHour[0] == '0'
                             ? this.pedido.tHour.substring(1)
                             : this.pedido.tHour,
                 },
                 dTotal: this.pedido.dTotal,
+                guardando: false,
                 dateMenu: false,
                 canales: CANALES,
                 currentCat: '',
                 currentProd: '',
-                prodQuant: 0,
+                prodQuant: 1,
                 prods: [],
                 cats: [],
                 horarios: HORARIOS,
@@ -342,7 +360,7 @@ export default {
                 OrderProducts: (this.pedido.OrderProducts || []).map(p => ({
                     ...p,
                 })),
-                tDay: new Date(this.pedido.tDay).toISOString(),
+                tDay: new Date(this.pedido.tDay).toISOString().slice(0, 10),
                 tHour:
                     this.pedido.tHour[0] == '0'
                         ? this.pedido.tHour.substring(1)
@@ -352,8 +370,9 @@ export default {
         },
         money,
         closeDialog() {
+            if (this.guardando) return
             this.$emit('close-dialog')
-            this.resetData()
+            this.parsePedido()
         },
         searchCat() {
             const params = {
@@ -402,7 +421,7 @@ export default {
             this.dTotal += newProd.dTotal
             this.currentCat = ''
             this.currentProd = ''
-            this.prodQuant = 0
+            this.prodQuant = 1
         },
         removeProd(product) {
             const index = this.order.OrderProducts.indexOf(product)
@@ -424,6 +443,8 @@ export default {
                 sComment: this.order.sComment,
                 eChannel: this.order.eChannel,
             }
+            if (this.guardando) return
+            this.guardando = true
             DB.put(`${URI}/orders/${this.order.sOrderId}`, data, {
                 headers: {
                     Authorization: `Bearer ${this.$store.state.sToken}`,
@@ -434,8 +455,6 @@ export default {
                     this.$emit('editar-pedido')
                     this.mixSuccess('Pedido actualizado exitosamente.')
                     this.$emit('close-dialog')
-                    this.resetData()
-                    console.log('data reset')
                 })
                 .catch(err => {
                     const msg =
@@ -443,6 +462,7 @@ export default {
                         'Pedido no se pudo actualizar. Favor de verificar los campos.'
                     this.mixError(msg)
                 })
+                .finally(() => (this.guardando = false))
         },
     },
 }
@@ -459,5 +479,17 @@ export default {
 }
 .section-title {
     font-size: 1rem;
+}
+.titulo-dialogo {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+.faltan {
+    font-size: 0.85rem;
+    color: rgba(0, 0, 0, 0.6);
+}
+.vacio {
+    text-align: center;
+    color: rgba(0, 0, 0, 0.55);
 }
 </style>

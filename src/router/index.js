@@ -28,7 +28,9 @@ const routes = [
     path: '/login',
     name: 'Login',
     component: Login
-  }
+  },
+  // Cualquier dirección desconocida regresa a Pedidos (o a Login sin sesión)
+  { path: '*', redirect: '/' }
 ]
 
 const router = new VueRouter({

@@ -2,7 +2,7 @@
     <v-container class="pagina">
         <v-card>
             <v-card-title>
-                <span>Catálogo</span>
+                <span class="titulo-pagina">Catálogo</span>
             </v-card-title>
             <v-tabs v-model="tab">
                 <v-tab>Productos</v-tab>
@@ -47,7 +47,8 @@
                                 color="primary"
                                 @click="abrirProducto(null)"
                                 :disabled="!categorias.length"
-                                >Nuevo producto</v-btn
+                                depressed
+                                ><v-icon left>mdi-plus</v-icon>Nuevo producto</v-btn
                             >
                         </div>
                         <v-data-table
@@ -85,23 +86,9 @@
                             </template>
                             <template v-slot:item.actions="{ item }">
                                 <div class="acciones">
-                                    <v-icon
-                                        @click="abrirProducto(item)"
-                                        title="Editar"
-                                        >mdi-pencil</v-icon
-                                    >
-                                    <v-icon
-                                        v-if="item.bActive"
-                                        @click="confirmarBorrado('producto', item)"
-                                        title="Borrar"
-                                        >mdi-trash-can</v-icon
-                                    >
-                                    <v-icon
-                                        v-else
-                                        @click="reactivar('producto', item)"
-                                        title="Reactivar"
-                                        >mdi-restore</v-icon
-                                    >
+                                    <v-btn icon @click="abrirProducto(item)" aria-label="Editar" title="Editar"><v-icon size="20">mdi-pencil</v-icon></v-btn>
+                                    <v-btn v-if="item.bActive" icon @click="confirmarBorrado('producto', item)" aria-label="Borrar" title="Borrar"><v-icon size="20">mdi-trash-can</v-icon></v-btn>
+                                    <v-btn v-else icon @click="reactivar('producto', item)" aria-label="Reactivar" title="Reactivar"><v-icon size="20">mdi-restore</v-icon></v-btn>
                                 </div>
                             </template>
                         </v-data-table>
@@ -131,7 +118,8 @@
                             ></v-checkbox>
                             <v-spacer></v-spacer>
                             <v-btn color="primary" @click="abrirCategoria(null)"
-                                >Nueva categoría</v-btn
+                                depressed
+                                ><v-icon left>mdi-plus</v-icon>Nueva categoría</v-btn
                             >
                         </div>
                         <v-data-table
@@ -166,28 +154,10 @@
                             </template>
                             <template v-slot:item.actions="{ item }">
                                 <div class="acciones">
-                                    <v-icon
-                                        @click="verProductos(item)"
-                                        title="Ver productos"
-                                        >mdi-format-list-bulleted</v-icon
-                                    >
-                                    <v-icon
-                                        @click="abrirCategoria(item)"
-                                        title="Editar"
-                                        >mdi-pencil</v-icon
-                                    >
-                                    <v-icon
-                                        v-if="item.bActive"
-                                        @click="confirmarBorrado('categoria', item)"
-                                        title="Borrar"
-                                        >mdi-trash-can</v-icon
-                                    >
-                                    <v-icon
-                                        v-else
-                                        @click="reactivar('categoria', item)"
-                                        title="Reactivar"
-                                        >mdi-restore</v-icon
-                                    >
+                                    <v-btn icon @click="verProductos(item)" aria-label="Ver productos" title="Ver productos"><v-icon size="20">mdi-format-list-bulleted</v-icon></v-btn>
+                                    <v-btn icon @click="abrirCategoria(item)" aria-label="Editar" title="Editar"><v-icon size="20">mdi-pencil</v-icon></v-btn>
+                                    <v-btn v-if="item.bActive" icon @click="confirmarBorrado('categoria', item)" aria-label="Borrar" title="Borrar"><v-icon size="20">mdi-trash-can</v-icon></v-btn>
+                                    <v-btn v-else icon @click="reactivar('categoria', item)" aria-label="Reactivar" title="Reactivar"><v-icon size="20">mdi-restore</v-icon></v-btn>
                                 </div>
                             </template>
                         </v-data-table>
@@ -219,9 +189,10 @@
         </v-dialog>
 
         <v-dialog v-model="bBorrar" max-width="450">
-            <confirm-delete
+            <confirm-dialog
                 :title="borrarTitulo"
                 :message="borrarMensaje"
+                confirm-text="Borrar"
                 :loading="borrando"
                 @close-dialog="bBorrar = false"
                 @confirm="borrar"
@@ -234,12 +205,12 @@
 import { mapActions } from 'vuex'
 import ProductForm from '@/components/ProductForm.vue'
 import CategoryForm from '@/components/CategoryForm.vue'
-import ConfirmDelete from '@/components/ConfirmDelete.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { authHeaders, money, normalizar } from '@/utils/pedidos'
 
 export default {
     name: 'Catalogo',
-    components: { ProductForm, CategoryForm, ConfirmDelete },
+    components: { ProductForm, CategoryForm, ConfirmDialog },
     data: () => ({
         tab: 0,
         cargando: false,
@@ -432,6 +403,12 @@ export default {
 </script>
 
 <style scoped>
+.titulo-pagina {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
 .filtros {
     display: flex;
     flex-wrap: wrap;
@@ -457,8 +434,9 @@ export default {
     white-space: nowrap;
 }
 
-.acciones .v-icon {
-    margin: 0 2px;
+.acciones {
+    display: flex;
+    gap: 4px;
 }
 
 @media (max-width: 1024px) {

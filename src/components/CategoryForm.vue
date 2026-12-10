@@ -3,7 +3,7 @@
         <v-card-title>
             <span>{{ category ? 'Editar categoría' : 'Nueva categoría' }}</span>
             <v-spacer></v-spacer>
-            <v-icon @click="closeDialog" :disabled="saving">mdi-close</v-icon>
+            <v-btn icon @click="closeDialog" :disabled="saving" aria-label="Cerrar" title="Cerrar"><v-icon>mdi-close</v-icon></v-btn>
         </v-card-title>
         <v-card-text>
             <v-form ref="form" v-model="valid" @submit.prevent="guardar">

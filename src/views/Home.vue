@@ -1,20 +1,27 @@
 <template>
-    <v-container class="pagina">
+    <v-container fluid class="pagina">
         <v-card>
             <v-card-title>
-                <span>Pedidos</span>
+                <span class="titulo-pagina">Pedidos</span>
                 <v-spacer></v-spacer>
-                <v-btn class="mr-1" color="primary" @click="printCocina()"
-                    >Imprimir Cocina</v-btn
-                >
-                <v-btn class="mr-1" color="primary" @click="printCaja()"
-                    >Imprimir Caja</v-btn
-                >
-                <v-btn color="primary" @click="bCreateOrder = !bCreateOrder"
-                    >Nuevo Pedido</v-btn
-                >
+                <div class="acciones-pagina">
+                    <v-btn outlined color="primary" @click="printCocina()">
+                        <v-icon left small>mdi-printer</v-icon>Imprimir cocina
+                    </v-btn>
+                    <v-btn outlined color="primary" @click="printCaja()">
+                        <v-icon left small>mdi-printer</v-icon>Imprimir caja
+                    </v-btn>
+                    <v-btn
+                        color="primary"
+                        depressed
+                        @click="bCreateOrder = true"
+                    >
+                        <v-icon left>mdi-plus</v-icon>Nuevo pedido
+                    </v-btn>
+                </div>
             </v-card-title>
             <v-card-text>
+                <div class="filtros">
                 <v-menu
                     v-model="fromDateMenu"
                     :close-on-content-click="false"
@@ -26,16 +33,19 @@
                     <template v-slot:activator="{ on }">
                         <v-text-field
                             label="Desde"
-                            prepend-icon="mdi-calendar"
+                            prepend-inner-icon="mdi-calendar"
                             readonly
+                            outlined
+                            dense
+                            hide-details
                             :value="fromDateDisp"
                             v-on="on"
                             class="dateCal"
-                            max-width="100px"
                         ></v-text-field>
                     </template>
                     <v-date-picker
-                        locale="en-in"
+                        locale="es-MX"
+                        :first-day-of-week="1"
                         v-model="fromDateVal"
                         no-title
                         @input="fromDate()"
@@ -52,15 +62,19 @@
                     <template v-slot:activator="{ on }">
                         <v-text-field
                             label="Hasta"
-                            prepend-icon="mdi-calendar"
+                            prepend-inner-icon="mdi-calendar"
                             readonly
+                            outlined
+                            dense
+                            hide-details
                             class="dateCal"
                             :value="toDateDisp"
                             v-on="on"
                         ></v-text-field>
                     </template>
                     <v-date-picker
-                        locale="en-in"
+                        locale="es-MX"
+                        :first-day-of-week="1"
                         v-model="toDateVal"
                         no-title
                         @input="toDate()"
@@ -72,6 +86,7 @@
                     label="Estado de pago"
                     outlined
                     dense
+                    hide-details
                     class="filtroSelect"
                 ></v-select>
                 <v-select
@@ -80,6 +95,7 @@
                     label="Canal"
                     outlined
                     dense
+                    hide-details
                     class="filtroSelect"
                 ></v-select>
                 <v-btn
@@ -90,6 +106,7 @@
                     @click="limpiarFechas()"
                     >Quitar fechas</v-btn
                 >
+                </div>
                 <v-text-field
                     v-model="search"
                     prepend-inner-icon="mdi-magnify"
@@ -149,21 +166,38 @@
                     </template>
                     <template v-slot:item.actions="{ item }">
                         <div class="acciones">
-                            <v-icon @click="editar(item)" title="Editar"
-                                >mdi-pencil</v-icon
-                            >
-                            <v-icon @click="verPagos(item)" title="Pagos"
-                                >mdi-eye</v-icon
-                            >
-                            <v-icon @click="deleteOrder(item)" title="Borrar"
-                                >mdi-trash-can</v-icon
-                            >
-                            <v-icon
+                            <v-btn
+                                icon
+                                color="green darken-1"
                                 @click="goToDeliver(item)"
+                                aria-label="Entregar"
                                 title="Entregar"
-                                :class="{ greenButton: item.bDelivered }"
-                                >mdi-checkbox-marked-circle
-                            </v-icon>
+                                ><v-icon size="22"
+                                    >mdi-checkbox-marked-circle</v-icon
+                                ></v-btn
+                            >
+                            <v-btn
+                                icon
+                                @click="editar(item)"
+                                aria-label="Editar"
+                                title="Editar"
+                                ><v-icon size="20">mdi-pencil</v-icon></v-btn
+                            >
+                            <v-btn
+                                icon
+                                @click="verPagos(item)"
+                                aria-label="Pagos"
+                                title="Pagos"
+                                ><v-icon size="20">mdi-cash-multiple</v-icon></v-btn
+                            >
+                            <v-btn
+                                icon
+                                class="accion-borrar"
+                                @click="deleteOrder(item)"
+                                aria-label="Borrar"
+                                title="Borrar"
+                                ><v-icon size="20">mdi-trash-can-outline</v-icon></v-btn
+                            >
                         </div>
                     </template>
                     <template v-slot:item.OrderProducts="{ item }">
@@ -215,26 +249,21 @@
                 </v-data-table>
             </v-card-text>
         </v-card>
-        <v-dialog
-            persistent
-            transition="dialog-bottom-transition"
-            v-model="bCreateOrder"
-            max-width="1000px"
-        >
+        <v-dialog persistent scrollable v-model="bCreateOrder" max-width="1000px">
             <create-order
                 :neworder="bCreateOrder"
                 @close-dialog="bCreateOrder = false"
                 @crear-pedido="getPedidos"
             ></create-order>
         </v-dialog>
-        <v-dialog persistent v-model="bEditOrder" max-width="1000px">
+        <v-dialog persistent scrollable v-model="bEditOrder" max-width="1000px">
             <edit-order
                 :pedido="editOrder"
                 @close-dialog="bEditOrder = false"
                 @editar-pedido="getPedidos"
             ></edit-order>
         </v-dialog>
-        <v-dialog v-model="bPayments" max-width="800px">
+        <v-dialog v-model="bPayments" scrollable max-width="800px">
             <payments-dialog
                 v-if="bPayments"
                 :pedido="pedidoPagos"
@@ -242,17 +271,27 @@
                 @pago-registrado="getPedidos"
             ></payments-dialog>
         </v-dialog>
-        <v-dialog v-model="bDeliverOrder" max-width="600">
-            <deliver-order
+        <v-dialog v-model="bDeliverOrder" max-width="460" :persistent="procesando">
+            <confirm-dialog
+                :title="`¿Marcar como entregado el pedido ${pedidoParaEntregar.sFolio || ''}?`"
+                :message="mensajeEntregar"
+                confirm-text="Entregar"
+                color="green darken-1"
+                :loading="procesando"
                 @close-dialog="bDeliverOrder = false"
-                @deliver-order="entregar"
-            ></deliver-order>
+                @confirm="entregar"
+            ></confirm-dialog>
         </v-dialog>
-        <v-dialog v-model="bDeleteOrder" max-width="600">
-            <delete-order
+        <v-dialog v-model="bDeleteOrder" max-width="460" :persistent="procesando">
+            <confirm-dialog
+                :title="`¿Borrar el pedido ${pedidoParaBorrar.sFolio || ''}?`"
+                :message="mensajeBorrar"
+                confirm-text="Borrar"
+                color="error"
+                :loading="procesando"
                 @close-dialog="bDeleteOrder = false"
-                @delete-order="borrar"
-            ></delete-order>
+                @confirm="borrar"
+            ></confirm-dialog>
         </v-dialog>
     </v-container>
 </template>
@@ -260,8 +299,7 @@
 <script>
 import CreateOrder from '../components/CreateOrder.vue'
 import EditOrder from '../components/EditOrder.vue'
-import DeliverOrder from '../components/DeliverOrder.vue'
-import DeleteOrder from '../components/DeleteOrder.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import PaymentsDialog from '../components/PaymentsDialog.vue'
 import {
     CANALES,
@@ -269,6 +307,8 @@ import {
     estadoColor,
     money,
     normalizar,
+    authHeaders,
+    mensajeError,
 } from '../utils/pedidos'
 import { jsPDF } from 'jspdf'
 import 'jspdf-autotable'
@@ -279,8 +319,7 @@ export default {
     components: {
         CreateOrder,
         EditOrder,
-        DeliverOrder,
-        DeleteOrder,
+        ConfirmDialog,
         PaymentsDialog,
     },
     data() {
@@ -297,14 +336,9 @@ export default {
             bDeleteOrder: false,
             bPayments: false,
             pedidoPagos: null,
-            pedidoParaEntregar: {
-                sOrderId: '',
-                bDelivered: 0,
-            },
-            pedidoParaBorrar: {
-                sOrderId: '',
-                bDelivered: 0,
-            },
+            pedidoParaEntregar: {},
+            pedidoParaBorrar: {},
+            procesando: false,
             editOrder: {},
             pedidos: [],
             totalSeason: 0,
@@ -358,6 +392,17 @@ export default {
         }
     },
     computed: {
+        mensajeEntregar() {
+            const p = this.pedidoParaEntregar
+            if (!p.sOrderId) return ''
+            const saldo = p.dBalance > 0 ? ` Ojo: tiene saldo pendiente de ${money(p.dBalance)}.` : ''
+            return `${p.clientFullName || ''} · ${p.tDayDisplay || ''} ${p.tHour || ''}.${saldo}`
+        },
+        mensajeBorrar() {
+            const p = this.pedidoParaBorrar
+            if (!p.sOrderId) return ''
+            return `${p.clientFullName || ''} · ${money(p.dTotal)}. Dejará de aparecer en la lista y en las impresiones.`
+        },
         // Equivale a un useMemo: se recalcula solo cuando cambian pedidos o filtros
         pedidosFiltrados() {
             const q = normalizar(this.search)
@@ -479,50 +524,43 @@ export default {
             ])
         },
         entregar() {
-            this.pedidoParaEntregar.bDelivered =
-                this.pedidoParaEntregar.bDelivered == 0 ? false : true
+            if (this.procesando) return
+            this.procesando = true
             DB.patch(
                 `${URI}/orders/${this.pedidoParaEntregar.sOrderId}`,
                 { bDelivered: true },
-                {
-                    headers: {
-                        authorization: `Bearer ${this.$store.state.sToken}`,
-                    },
-                }
+                authHeaders(this.$store)
             )
-                .then(res => {
-                    // console.log(res)
-                    this.$confetti.start()
-                    this.mixSuccess('Pedido Entregado.')
-                    setTimeout(() => {
-                        this.$confetti.stop()
-                    }, 1500)
+                .then(() => {
+                    this.mixSuccess(`Pedido ${this.pedidoParaEntregar.sFolio || ''} entregado.`)
+                    // el confeti es celebración, no información: se omite con movimiento reducido
+                    const reducir =
+                        window.matchMedia &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                    if (!reducir && this.$confetti) {
+                        this.$confetti.start()
+                        setTimeout(() => this.$confetti.stop(), 1500)
+                    }
                     this.bDeliverOrder = false
                     this.getPedidos()
                 })
-                .catch(err => {
-                    let message = err.response.data.message
-                    this.mixError(message)
-                })
+                .catch(err => this.mixError(mensajeError(err, 'No se pudo marcar como entregado.')))
+                .finally(() => (this.procesando = false))
         },
         borrar() {
-            this.pedidoParaBorrar.bDelivered =
-                this.pedidoParaBorrar.bDelivered == 0 ? false : true
-            DB.delete(`${URI}/orders/${this.pedidoParaBorrar.sOrderId}`, {
-                headers: {
-                    authorization: `Bearer ${this.$store.state.sToken}`,
-                },
-            })
-                .then(res => {
-                    // console.log(res)
-                    this.mixSuccess('Pedido Borrado exitosamente.')
+            if (this.procesando) return
+            this.procesando = true
+            DB.delete(
+                `${URI}/orders/${this.pedidoParaBorrar.sOrderId}`,
+                authHeaders(this.$store)
+            )
+                .then(() => {
+                    this.mixSuccess(`Pedido ${this.pedidoParaBorrar.sFolio || ''} borrado.`)
                     this.bDeleteOrder = false
                     this.getPedidos()
                 })
-                .catch(err => {
-                    let message = err.response.data.message
-                    this.mixError(message)
-                })
+                .catch(err => this.mixError(mensajeError(err, 'No se pudo borrar el pedido.')))
+                .finally(() => (this.procesando = false))
         },
         goToDeliver(item) {
             this.pedidoParaEntregar = item
@@ -558,15 +596,9 @@ export default {
                     }
                 })
                 .catch(err => {
-                    // console.log(err.response)
-                    if (
-                        err.response.data.code == 401 &&
-                        err.response.data.message ==
-                            'Token de autorización inválido.'
-                    ) {
-                        this.mixError('Sesión cerrada.')
-                        this.logout()
-                    }
+                    // 401 lo maneja el interceptor global (main.js)
+                    if (err.response && err.response.status === 401) return
+                    this.mixError(mensajeError(err, 'No se pudieron cargar los pedidos.'))
                 })
         },
     },
@@ -574,51 +606,65 @@ export default {
 </script>
 
 <style scoped>
-.greenButton {
-    color: green;
+/* Pantalla de datos: aprovecha el ancho, sin estirarse en monitores enormes */
+.pagina {
+    max-width: 1440px;
 }
 
-.v-text-field--box .v-input__slot,
-.v-text-field--outline .v-input__slot {
-    min-height: auto !important;
-    display: flex !important;
-    align-items: center !important;
+#tableDiv >>> td:nth-child(3) {
+    min-width: 190px;
 }
 
-.v-input {
-    position: relative;
-    top: 0.9rem;
-    margin-right: 1rem;
+.titulo-pagina {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.acciones-pagina {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
 }
 
 .dateCal {
-    width: 22%;
-    min-width: 150px;
-    display: inline-flex;
+    flex: 0 1 170px;
 }
 
 .filtroSelect {
-    max-width: 12rem;
-    display: inline-flex;
+    flex: 0 1 190px;
 }
 
 .buscador {
     max-width: 32rem;
-    margin-top: 1.5rem;
-    top: 0;
+    margin-top: 16px;
 }
 
 .contador {
     margin: 1rem 0;
-    color: rgba(0, 0, 0, 0.7);
+    color: rgba(0, 0, 0, 0.65);
 }
 
 .acciones {
-    white-space: nowrap;
+    display: flex;
+    gap: 2px;
+    justify-content: center;
 }
 
-.acciones .v-icon {
-    margin: 0 2px;
+/* Borrar a la derecha, separado de Entregar, y rojo solo al señalarlo */
+.acciones .accion-borrar {
+    margin-left: 10px;
+}
+.acciones .accion-borrar:hover .v-icon,
+.acciones .accion-borrar:focus-visible .v-icon {
+    color: #d32f2f !important;
 }
 
 .aFavor {
@@ -636,8 +682,8 @@ export default {
         font-size: 0.65rem;
         padding: 0 6px;
     }
-    .acciones .v-icon {
-        margin: 0;
+    .acciones .accion-borrar {
+        margin-left: 6px;
     }
     .pagina {
         padding: 4px;
