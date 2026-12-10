@@ -202,11 +202,10 @@
 </template>
 
 <script>
-import { mapActions } from 'vuex'
 import ProductForm from '@/components/ProductForm.vue'
 import CategoryForm from '@/components/CategoryForm.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import { authHeaders, money, normalizar } from '@/utils/pedidos'
+import { authHeaders, money, normalizar, mensajeError } from '@/utils/pedidos'
 
 export default {
     name: 'Catalogo',
@@ -311,7 +310,6 @@ export default {
         this.cargar()
     },
     methods: {
-        ...mapActions(['logout']),
         money,
         cargar() {
             this.cargando = true
@@ -330,13 +328,8 @@ export default {
                 })
         },
         manejarError(err, fallback) {
-            const data = err.response && err.response.data
-            if (data && data.code == 401) {
-                this.mixError('Sesión cerrada.')
-                this.logout()
-                return
-            }
-            this.mixError((data && data.message) || fallback)
+            // 401 lo maneja el interceptor global (main.js)
+            this.mixError(mensajeError(err, fallback))
         },
         abrirProducto(item) {
             this.productoSel = item

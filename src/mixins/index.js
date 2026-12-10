@@ -17,6 +17,9 @@ export const mixs = {
             });
         },
         mixError(e) {
+            // Sin sesión no se muestran errores de pantalla: si una petición falló
+            // por sesión vencida, el interceptor (main.js) ya avisó y cerró sesión.
+            if (!this.$store.state.loggedIn) return
             this.$toast.error(e, {
                 position: 'top-right',
                 timeout: 2500,
