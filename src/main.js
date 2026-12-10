@@ -14,6 +14,24 @@ Vue.config.productionTip = false
 // set axios as global var
 window.DB = axios
 
+// Sesión vencida: cualquier 401 con sesión abierta lleva a Login una sola vez,
+// en lugar de dejar cada pantalla fallando en silencio.
+axios.interceptors.response.use(
+  res => res,
+  err => {
+    const status = err.response && err.response.status
+    const isLogin = err.config && /\/auth\/login$/.test(err.config.url || '')
+    if (status === 401 && !isLogin && store.state.loggedIn) {
+      Vue.prototype.$toast.error('Tu sesión terminó. Inicia sesión de nuevo.', {
+        id: 'sesion-vencida',
+        timeout: 4000,
+      })
+      store.dispatch('logout')
+    }
+    return Promise.reject(err)
+  }
+)
+
 // mixin for alerts
 Vue.mixin(mixs)
 

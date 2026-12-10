@@ -1,10 +1,11 @@
 <template>
     <v-card>
         <v-card-title>
-            <span>Crear Pedido</span> <v-spacer></v-spacer>
-            <v-icon @click="closeDialog">mdi-close</v-icon>
+            <span class="titulo-dialogo">Nuevo pedido</span> <v-spacer></v-spacer>
+            <v-btn icon @click="closeDialog" aria-label="Cerrar" title="Cerrar"><v-icon>mdi-close</v-icon></v-btn>
         </v-card-title>
-        <v-card-text>
+        <v-divider></v-divider>
+        <v-card-text class="pt-4">
             <v-form>
                 <v-row>
                     <v-col cols="12">
@@ -72,7 +73,8 @@
                                 ></v-text-field>
                             </template>
                             <v-date-picker
-                                locale="en-in"
+                                locale="es-MX"
+                                :first-day-of-week="1"
                                 v-model="diaDateVal"
                                 no-title
                                 @input="dateMenu = false"
@@ -119,8 +121,11 @@
                         <v-text-field
                             v-model="prodQuant"
                             type="number"
+                            min="1"
+                            step="1"
                             dense
                             label="Cantidad"
+                            @keyup.enter="!addProdValid && addProd()"
                         ></v-text-field>
                     </v-col>
                     <v-col cols="2" md="2" sm="6" xs="12">
@@ -137,10 +142,10 @@
                                 <thead>
                                     <tr>
                                         <th class="text-left">Producto</th>
-                                        <th class="text-left">Precio</th>
-                                        <th class="text-left">Cantidad</th>
-                                        <th class="text-left">Total</th>
-                                        <th class="text-center">Eliminar</th>
+                                        <th class="text-right">Precio</th>
+                                        <th class="text-right">Cantidad</th>
+                                        <th class="text-right">Total</th>
+                                        <th class="text-center">Quitar</th>
                                     </tr>
                                 </thead>
                                 <tbody v-if="buyProducts.length > 0">
@@ -149,21 +154,17 @@
                                         :key="product.sProductId"
                                     >
                                         <td>{{ product.sName }}</td>
-                                        <td>{{ parseInt(product.dPrice) }}</td>
-                                        <td>{{ product.dQuantity }}</td>
-                                        <td>{{ product.dTotal }}</td>
+                                        <td class="text-right">{{ money(product.dPrice) }}</td>
+                                        <td class="text-right">{{ product.dQuantity }}</td>
+                                        <td class="text-right">{{ money(product.dTotal) }}</td>
                                         <td class="text-center">
-                                            <v-icon
-                                                medium
-                                                @click="removeProd(product)"
-                                                >mdi-delete</v-icon
-                                            >
+                                            <v-btn icon small @click="removeProd(product)" aria-label="Quitar producto" title="Quitar"><v-icon size="20">mdi-close-circle-outline</v-icon></v-btn>
                                         </td>
                                     </tr>
                                 </tbody>
                                 <tbody v-else>
                                     <tr style="text-align: center">
-                                        <td colspan="5">Agrega productos!</td>
+                                        <td colspan="5" class="vacio">Elige una categoría y un producto, luego «Agregar».</td>
                                     </tr>
                                 </tbody>
                             </template>
@@ -179,7 +180,10 @@
                     </v-col>
                     <v-col cols="4">
                         <div class="campo-label">Saldo pendiente</div>
-                        <div class="monto red--text">
+                        <div
+                            class="monto"
+                            :class="{ 'red--text': dTotalOrder - anticipoMonto > 0 }"
+                        >
                             {{ money(dTotalOrder - anticipoMonto) }}
                         </div>
                     </v-col>
@@ -223,24 +227,38 @@
                         </v-text-field>
                     </v-col>
 
-                    <v-col cols="12">
-                        <v-btn
-                            :disabled="validOrder"
-                            @click="createOrder()"
-                            block
-                            color="primary"
-                            >Crear Pedido</v-btn
-                        >
-                    </v-col>
                 </v-row>
             </v-form>
         </v-card-text>
+        <v-divider></v-divider>
+        <v-card-actions class="px-6 py-3 pie">
+            <span v-if="faltantes.length" class="faltan"
+                >Falta: {{ faltantes.join(', ') }}</span
+            >
+            <v-spacer></v-spacer>
+            <v-btn text @click="closeDialog" :disabled="guardando">Cancelar</v-btn>
+            <v-btn
+                :disabled="validOrder"
+                :loading="guardando"
+                @click="createOrder()"
+                color="primary"
+                depressed
+                >Crear pedido</v-btn
+            >
+        </v-card-actions>
     </v-card>
 </template>
 
 <script>
 import Vue from 'vue'
-import { CANALES, METODOS_PAGO, HORARIOS, money } from '../utils/pedidos'
+import {
+    CANALES,
+    METODOS_PAGO,
+    HORARIOS,
+    money,
+    hoyISO,
+    fechaLarga,
+} from '../utils/pedidos'
 
 export default {
     name: 'CreateOrder',
@@ -300,14 +318,26 @@ export default {
     },
     computed: {
         diaDateDisp() {
-            return this.diaDateVal
+            return fechaLarga(this.diaDateVal)
         },
         minDate() {
-            const date = new Date()
-            return date.toISOString()
+            return hoyISO()
+        },
+        // Qué falta para poder crear el pedido (se muestra junto al botón)
+        faltantes() {
+            const f = []
+            if (!this.sClientName || !this.sClientLastname) f.push('nombre y apellido')
+            if (String(this.sClientPhone || '').length !== 10) f.push('teléfono de 10 dígitos')
+            if (!this.eChannel) f.push('canal')
+            if (!this.diaDateVal || !this.hora) f.push('día y hora')
+            if (!this.buyProducts.length) f.push('productos')
+            if (!this.sSalesAgent) f.push('quién atendió')
+            if (!this.anticipoValido) f.push('anticipo válido')
+            return f
         },
         addProdValid() {
-            return !(!!this.currentProd && this.prodQuant)
+            const q = Number(this.prodQuant)
+            return !(!!this.currentProd && Number.isInteger(q) && q >= 1)
         },
         anticipoMonto() {
             const n = Number(this.dAnticipo)
@@ -361,7 +391,7 @@ export default {
                 // add product to order
                 currentCat: '',
                 currentProd: '',
-                prodQuant: 0,
+                prodQuant: 1,
                 // all products and cats
                 prods: [],
                 cats: [],
@@ -446,7 +476,7 @@ export default {
             this.dTotalOrder += newProd.dTotal
             this.currentCat = ''
             this.currentProd = ''
-            this.prodQuant = 0
+            this.prodQuant = 1
         },
         removeProd(product) {
             const index = this.buyProducts.indexOf(product)
@@ -513,5 +543,17 @@ export default {
 .monto {
     font-size: 1.4rem;
     font-weight: 600;
+}
+.titulo-dialogo {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+.faltan {
+    font-size: 0.85rem;
+    color: rgba(0, 0, 0, 0.6);
+}
+.vacio {
+    text-align: center;
+    color: rgba(0, 0, 0, 0.55);
 }
 </style>

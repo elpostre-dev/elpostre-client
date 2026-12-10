@@ -3,7 +3,7 @@
         <v-card-title>
             <span>Detalle de pagos — Pedido {{ pedido.sFolio }}</span>
             <v-spacer></v-spacer>
-            <v-icon @click="$emit('close-dialog')">mdi-close</v-icon>
+            <v-btn icon @click="$emit('close-dialog')" aria-label="Cerrar" title="Cerrar"><v-icon>mdi-close</v-icon></v-btn>
         </v-card-title>
         <v-card-subtitle>
             {{ pedido.clientFullName }} · {{ pedido.tDayDisplay }}

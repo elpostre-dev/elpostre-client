@@ -27,7 +27,7 @@ export default new Vuex.Store({
     logout() {
       this.commit('setToken', '');
       this.commit('setLoggedIn', false);
-      router.push('/login')
+      if (router.currentRoute.path !== '/login') router.push('/login')
     }
   },
   modules: {

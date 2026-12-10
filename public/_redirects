@@ -1,0 +1,2 @@
+# SPA: cualquier ruta (/catalogo, /login) la resuelve el router de Vue
+/*    /index.html   200

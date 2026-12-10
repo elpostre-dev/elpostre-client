@@ -33,3 +33,31 @@ export const HORARIOS = [
     '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM', '5:00 PM', '5:30 PM',
     '6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM', '8:00 PM',
 ]
+
+// Mensaje de error del API, o uno claro si no hubo respuesta (sin conexión)
+export const mensajeError = (err, fallback) => {
+    if (err && err.response && err.response.data && err.response.data.message)
+        return err.response.data.message
+    if (err && !err.response) return 'Sin conexión con el servidor. Intenta de nuevo.'
+    return fallback
+}
+
+// Hoy en formato YYYY-MM-DD con la hora local. toISOString() usa UTC y,
+// después de las 6 p. m. en México, ya marca mañana (no dejaba elegir hoy).
+export const hoyISO = () => {
+    const d = new Date()
+    const pad = n => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// "2026-12-24" -> "jueves, 24 de diciembre de 2026"
+export const fechaLarga = iso => {
+    if (!iso) return ''
+    const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
+    return new Date(y, m - 1, d).toLocaleDateString('es-MX', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    })
+}
